@@ -1,7 +1,7 @@
 ---
 name: seedance-2-prompt-engineer
 description: Professional prompt engineer for ByteDance Seedance 2.0 video model. Produces cinematic prompts using timestamped storyboards, multimodal references, and segmented extension for long-form. Two delivery modes — (1) bilingual EN+ZH prompts to paste into the Jimeng (即梦) UI, or (2) actually generate the video via Runware API (`bin/runware_generate.py`, models `bytedance:seedance@2.0` and `bytedance:seedance@2.0-fast`). Also supports the storyboard-sheet workflow (generate a multi-panel storyboard image, then animate it with Seedance). Use when the user asks to "generate video prompts", "create Seedance prompts", "make a Seedance video", "Runware Seedance", mentions "Seedance", "即梦", "Jimeng", "video prompt", "AI video", "short drama", "ad video", "video extension", "storyboard sheet", or discusses Seedance 2.0 workflows.
-version: 3.0.0
+version: 3.1.0
 ---
 
 # Seedance 2 Prompt Engineer
@@ -417,6 +417,21 @@ The user only needs to give the **subject/theme**. Examples:
 - "cat dancing on the moon"
 - "a 30-second mystery short drama"
 
+### Step 1.5 — Auto-search the community library (when available)
+
+Before drafting a fresh prompt, **silently** run `bin/library_search.py` against the topic to surface 2-3 high-quality reference prompts from the community library. The library is the youmind.com Seedance 2.0 prompt export (~3,300 prompts across EN/ZH/JP). It is NOT bundled with this repo — the user provides the CSV path.
+
+```bash
+python bin/library_search.py "<topic words>" --limit 3 --content-max 800
+```
+
+If the library returns matches:
+- Show the user the titles and a one-line summary of each match
+- Mention author credit and source link (X handle from the library row)
+- Use them as **inspiration**, not templates — DO NOT copy verbatim. Pull techniques (camera angles, dialogue patterns, SFX cues, color grading vocab) into the fresh prompt you write.
+
+If no matches or no CSV present, just continue with Step 2 silently.
+
 ### Step 2 — Confirm key parameters (skip what's already clear)
 1. **Delivery mode** (always ask if unclear):
    - **Jimeng UI mode** — bilingual EN+ZH prompt for manual pasting into the Jimeng website
@@ -495,6 +510,56 @@ python bin/runware_generate.py "test" --dry-run
 - `--no-audio` disables synchronized audio (audio is on by default)
 
 **Always show the user the cost estimate before launching a generation.** Example: *"This is 720p / 10s / fast model = ~$1.30. Run?"*
+
+## Community prompt library (`bin/library_search.py`)
+
+The skill can pull inspiration from a community-curated library of ~3,300 Seedance 2.0 prompts (EN/ZH/JP) authored by creators on X. The library is the youmind.com export — **not bundled with this repo** for attribution / licensing reasons. Users download it themselves.
+
+### Setup
+
+1. Download the CSV from https://youmind.com/seedance-2-0-prompts
+2. The script auto-finds it in any of these locations (in order):
+   - `--csv <path>` flag
+   - `$YOUMIND_LIBRARY_CSV` env var
+   - `~/Downloads/seedance-2-0-prompts-*.csv` (most recent match)
+
+### Usage examples
+
+```bash
+# Top 3 EN matches for "cyberpunk chase"
+python bin/library_search.py "cyberpunk chase" --lang en --limit 3
+
+# Chinese-only matches for xianxia (仙侠)
+python bin/library_search.py "仙侠" --lang zh --limit 3
+
+# Substantial prompts only (>= 500 chars)
+python bin/library_search.py "wedding scene" --min-length 500
+
+# JSON output for programmatic use
+python bin/library_search.py "noir detective" --json --limit 2
+
+# Random sample (no query) for fresh inspiration
+python bin/library_search.py --random --limit 5
+
+# Custom CSV path
+python bin/library_search.py "ad creative" --csv /custom/path/seedance.csv
+```
+
+### When to use
+
+- **Always** as Step 1.5 of the interaction flow — silent, fast, gives the skill better technique vocabulary.
+- When user explicitly asks for inspiration: *"show me 3 examples of [topic]"*.
+- When stuck on a creative direction: random sample 5 with `--random`.
+
+### Attribution rules
+
+When citing a library prompt to the user, always include:
+- Title
+- Language tag (EN/ZH/JP)
+- Author (X handle as a link)
+- Source X post URL
+
+Use them as **inspiration only** — never copy verbatim. The library is community-authored.
 
 ## Storyboard-sheet workflow (advanced)
 

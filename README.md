@@ -121,6 +121,26 @@ python bin/runware_generate.py "test" --dry-run --duration 5
 
 Duration must be an integer between **4 and 15 seconds**. For >15s, generate multiple clips with overlapping reference frames and stitch in an editor.
 
+## Community prompt library (search ~3,300 prompts)
+
+Want inspiration from the wild? `bin/library_search.py` searches an external prompt library (the youmind.com export). The CSV is **not bundled** with this repo — download it from https://youmind.com/seedance-2-0-prompts and drop into `~/Downloads/` (or pass `--csv <path>`).
+
+```bash
+# Top 3 EN matches
+python bin/library_search.py "cyberpunk chase" --lang en --limit 3
+
+# Chinese-only matches (filter by language)
+python bin/library_search.py "仙侠" --lang zh --limit 3
+
+# Random sample (no query)
+python bin/library_search.py --random --limit 5
+
+# JSON output (for piping into other tools)
+python bin/library_search.py "noir detective" --json --limit 2
+```
+
+The skill itself auto-runs this in step 1.5 of its interaction flow when a CSV is present — silently pulling 2–3 high-quality reference prompts to inform the fresh one it writes. All matches include author attribution and a link to the original X post.
+
 ## Storyboard-sheet workflow
 
 A growing trend: produce a single multi-panel storyboard image first, then pass it to Seedance as a reference image with a near-identical prompt. Seedance treats each panel as a shot reference and weaves them into a cinematic multi-shot video.
@@ -150,7 +170,8 @@ See [`examples/`](examples/) for three full canonical examples:
 ├── SKILL.md             # the actual skill — drop in ~/.claude/skills/
 ├── LICENSE              # MIT
 ├── bin/
-│   └── runware_generate.py   # Python wrapper for Runware Seedance 2.0 API
+│   ├── runware_generate.py   # Python wrapper for Runware Seedance 2.0 API
+│   └── library_search.py     # Search the youmind.com community prompt library
 ├── examples/                 # canonical storyboard-sheet examples
 │   ├── README.md
 │   ├── porsche_storyboard_prompt.md
