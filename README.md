@@ -7,13 +7,16 @@
 
 ## What it is
 
-A [Claude Code](https://claude.com/claude-code) **skill** that turns a one-line video idea into a professional, paste-ready prompt for the Jimeng platform's Seedance 2.0 model.
+A [Claude Code](https://claude.com/claude-code) **skill** that turns a one-line video idea into a professional, paste-ready prompt for ByteDance's Seedance 2.0 video model — and can optionally run it end-to-end via the Runware API to deliver an actual MP4.
 
+- **Two delivery modes:**
+  - **Jimeng UI mode** — bilingual English + Chinese prompts you paste into the Jimeng (即梦) web UI.
+  - **Runware API mode** — call the bundled `bin/runware_generate.py` script and get back a finished MP4. Supports both `bytedance:seedance@2.0` and `bytedance:seedance@2.0-fast` (cheaper, ~$0.06–0.13/sec).
 - Talks to you in **English** — no Chinese fluency required.
 - Asks the right clarifying questions (length, aspect ratio, reference assets, mood).
-- Returns **bilingual prompts**: an English version you can read and edit, plus a Chinese version (paste-ready into Jimeng — Seedance 2.0 is trained primarily on Chinese and performs best there).
 - Covers all 10 Seedance 2.0 capabilities: pure text, character consistency, camera replication, VFX copying, story completion, video extension, sound control, one-take long shots, video editing, and music beat-sync.
 - Uses pro techniques out of the box: timestamped storyboards for 13–15s clips, segmented extension for >15s long-form, dialogue tagging, SFX lines.
+- Includes the **storyboard-sheet workflow** — generate a multi-panel storyboard image first, then animate it with Seedance using the same prompt + the storyboard as a reference image. Three canonical examples in [`examples/`](examples/).
 
 ## How it works
 
@@ -76,11 +79,63 @@ The `SKILL.md` file is self-contained. Paste it into any LLM as a system/instruc
 
 You copy the Chinese block into Jimeng. Done.
 
+## Generate via Runware (one-shot)
+
+The bundled script handles the full pipeline — submit → poll → download — to `D:/Seedance Outputs/` (override with `--output-dir`).
+
+```bash
+# Setup (once)
+$env:RUNWARE_API_KEY = "<your-runware-key>"     # PowerShell
+export RUNWARE_API_KEY="<your-runware-key>"     # Bash
+
+# Quick test: 480p / 5s / fast (~$0.30)
+python bin/runware_generate.py "a cat astronaut floating outside the ISS, watching Earth" \
+  --model fast --resolution 480p --aspect 16:9 --duration 5
+
+# Production: 720p / 10s / full model (~$1.60)
+python bin/runware_generate.py "your detailed cinematic prompt" \
+  --model full --resolution 720p --aspect 16:9 --duration 10
+
+# Image-to-video (animate a still)
+python bin/runware_generate.py "subject comes alive, gentle push-in" \
+  --frame-first ./hero.jpg --duration 8
+
+# First + last frame
+python bin/runware_generate.py "transition smoothly" \
+  --frame-first start.jpg --frame-last end.jpg --duration 8
+
+# Storyboard-sheet → animation
+python bin/runware_generate.py "cinematic 12-shot sequence following the storyboard panels..." \
+  --ref-image ./storyboard.png --model full --resolution 720p --aspect 16:9 --duration 15
+
+# Dry-run (print request body, don't submit)
+python bin/runware_generate.py "test" --dry-run --duration 5
+```
+
+### Pricing (per second, audio included)
+
+| Model | 480p | 720p | 1080p |
+|-------|------|------|-------|
+| `seedance@2.0` (`--model full`) | $0.07 | $0.16 | $0.40 |
+| `seedance@2.0-fast` (`--model fast`) | $0.06 | $0.13 | — |
+
+Duration must be an integer between **4 and 15 seconds**. For >15s, generate multiple clips with overlapping reference frames and stitch in an editor.
+
+## Storyboard-sheet workflow
+
+A growing trend: produce a single multi-panel storyboard image first, then pass it to Seedance as a reference image with a near-identical prompt. Seedance treats each panel as a shot reference and weaves them into a cinematic multi-shot video.
+
+See [`examples/`](examples/) for three full canonical examples:
+
+- [Porsche motorsport day-in-the-life](examples/porsche_storyboard_prompt.md) — 15-panel luxury commercial
+- [LEGO World Cup Final](examples/lego_football_storyboard_prompt.md) — 12-panel sports cinematic
+- [Athletic woman workout day](examples/fitness_lifestyle_storyboard_prompt.md) — 12-panel fitness campaign, 9:16
+
 ## What this skill does NOT do
 
-- **Doesn't generate the reference images** — chain into [`nano-banano-pro`](https://github.com/guyaga/nano-banano-pro), `gpt-image-2`, or any other image generator first.
-- **Doesn't upload to Jimeng** — you copy-paste yourself; Jimeng has no public API.
-- **Doesn't verify video output** — it's prompt engineering, not generation.
+- **Doesn't generate the reference / storyboard images** — chain into [`nano-banano-pro`](https://github.com/guyaga/nano-banano-pro), `gpt-image-2`, or any other image generator first.
+- **Doesn't upload to Jimeng** — you copy-paste the Chinese prompt yourself; the Jimeng UI has no public API. (Use Runware mode if you want one-shot generation.)
+- **Doesn't verify video output** — it's a prompt + generation runner, not a QA loop.
 
 ## Caveats
 
@@ -91,12 +146,19 @@ You copy the Chinese block into Jimeng. Done.
 
 ```
 .
-├── README.md         # this file
-├── SKILL.md          # the actual skill — drop in ~/.claude/skills/
-├── LICENSE           # MIT
+├── README.md            # this file
+├── SKILL.md             # the actual skill — drop in ~/.claude/skills/
+├── LICENSE              # MIT
+├── bin/
+│   └── runware_generate.py   # Python wrapper for Runware Seedance 2.0 API
+├── examples/                 # canonical storyboard-sheet examples
+│   ├── README.md
+│   ├── porsche_storyboard_prompt.md
+│   ├── lego_football_storyboard_prompt.md
+│   └── fitness_lifestyle_storyboard_prompt.md
 └── assets/
-    ├── hero.png      # banner image
-    └── workflow.png  # workflow diagram
+    ├── hero.png         # banner image
+    └── workflow.png     # workflow diagram
 ```
 
 ## License

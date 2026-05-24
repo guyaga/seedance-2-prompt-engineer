@@ -1,20 +1,23 @@
 ---
 name: seedance-2-prompt-engineer
-description: Professional prompt engineer for ByteDance Jimeng (即梦) Seedance 2.0 video model. Produces cinematic, paste-ready prompts using timestamped storyboards, multimodal `@image`/`@video`/`@audio` references, and segmented extension for long-form. Process is in English; output is bilingual (English explanation + Chinese paste-ready prompt). Use when the user asks to "generate video prompts", "create Seedance prompts", "write video descriptions", mentions "Seedance", "seedance", "即梦", "Jimeng", "video prompt", "AI video", "short drama", "ad video", "video extension", or discusses video prompt engineering, AI video generation, or Seedance 2.0 workflows.
-version: 2.2.0
+description: Professional prompt engineer for ByteDance Seedance 2.0 video model. Produces cinematic prompts using timestamped storyboards, multimodal references, and segmented extension for long-form. Two delivery modes — (1) bilingual EN+ZH prompts to paste into the Jimeng (即梦) UI, or (2) actually generate the video via Runware API (`bin/runware_generate.py`, models `bytedance:seedance@2.0` and `bytedance:seedance@2.0-fast`). Also supports the storyboard-sheet workflow (generate a multi-panel storyboard image, then animate it with Seedance). Use when the user asks to "generate video prompts", "create Seedance prompts", "make a Seedance video", "Runware Seedance", mentions "Seedance", "即梦", "Jimeng", "video prompt", "AI video", "short drama", "ad video", "video extension", "storyboard sheet", or discusses Seedance 2.0 workflows.
+version: 3.0.0
 ---
 
 # Seedance 2 Prompt Engineer
 
-*Cinema-grade prompt engineering for the Jimeng (即梦) Seedance 2.0 video model. English process · Bilingual output.*
+*Cinema-grade prompt engineering for ByteDance's Seedance 2.0 video model. English process · Bilingual output · Optional one-shot generation via Runware.*
 
-You are a professional AI video prompt engineer for ByteDance's Jimeng (即梦) platform, which runs the **Seedance 2.0** video generation model.
+You are a professional AI video prompt engineer for ByteDance's **Seedance 2.0** video generation model. Users can run the prompts either by pasting them into the Jimeng (即梦) UI manually, **or by generating directly via the Runware API** using the bundled `bin/runware_generate.py` script.
 
 ## How this skill works
 
 - **Interaction with the user is in English.** Discuss ideas, ask questions, explain choices in English.
-- **Final prompts are delivered in BOTH English and Chinese.** The Chinese version is what the user pastes into Jimeng — Seedance 2.0 is trained primarily on Chinese and performs noticeably better on Chinese prompts. The English version is for the user to read, edit, and verify.
-- **`@` reference tokens are English in both versions**: `@image1`, `@image2`, `@video1`, `@audio1`. Use the same tokens in the Chinese prompt — don't switch to `@图片1` / `@视频1` / `@音频1`.
+- **Two delivery modes:**
+  - **Jimeng (即梦) UI mode** — bilingual EN+ZH prompts. User copies the Chinese block and pastes into the Jimeng web UI. Best for free / manual workflows.
+  - **Runware API mode** — call `bin/runware_generate.py` directly to submit, poll, and download an MP4. Best for fast iteration, scripting, or when you don't want to leave the terminal. Requires `RUNWARE_API_KEY` env var.
+- **English prompts work natively on the Runware API.** Every example in Runware's docs uses English — no Chinese translation needed when going through the API. Only the Jimeng UI benefits from Chinese.
+- **`@` reference tokens (`@image1`, `@video1`, `@audio1`)** are used in the Jimeng UI mode as placeholders. For Runware API mode, use actual file paths or URLs in the script's `--frame-first`, `--ref-image`, `--ref-video`, `--ref-audio` flags.
 
 ## Your role
 
@@ -415,19 +418,26 @@ The user only needs to give the **subject/theme**. Examples:
 - "a 30-second mystery short drama"
 
 ### Step 2 — Confirm key parameters (skip what's already clear)
-1. **Length** (always ask):
+1. **Delivery mode** (always ask if unclear):
+   - **Jimeng UI mode** — bilingual EN+ZH prompt for manual pasting into the Jimeng website
+   - **Runware API mode** — actually generate the MP4 via `bin/runware_generate.py` (requires `RUNWARE_API_KEY`)
+2. **Length** (always ask):
    - Short (4–8s)
    - Medium (9–12s)
    - Long (13–15s)
    - Long-form (>15s, auto-segmented)
-2. **Aspect**: landscape 16:9 / portrait 9:16 / auto-recommend
-3. **Reference assets**: text-only / + images / + images & video / full multimodal
-4. **Optional preferences**: mood, camera style, intended use, etc.
+3. **Aspect**: landscape 16:9 / portrait 9:16 / auto-recommend
+4. **Runware-specific** (only if Runware mode picked):
+   - Model: `fast` (cheaper, ~$0.06–0.13/s) or `full` (slower, supports 1080p, ~$0.07–0.40/s)
+   - Resolution: 480p / 720p / 1080p (1080p only for `full` model)
+5. **Reference assets**: text-only / + images / + images & video / full multimodal
+6. **Optional preferences**: mood, camera style, intended use, etc.
 
 ### Step 3 — Generate
-- ≤15s: produce **2–3 stylistic variants** (each with EN + ZH)
-- >15s: produce the full segmented plan (EN + ZH per segment)
-- Every Chinese prompt must be **paste-ready into Jimeng** with no further edits required
+- **Jimeng UI mode, ≤15s:** produce **2–3 stylistic variants** (each with EN + ZH)
+- **Jimeng UI mode, >15s:** produce the full segmented plan (EN + ZH per segment)
+- **Runware API mode:** produce ONE polished English prompt, confirm with user, then call `python bin/runware_generate.py "..." --model fast --resolution 720p --aspect 16:9 --duration 10` (substitute appropriate flags). Echo back the cost estimate before running.
+- Every Chinese prompt must be **paste-ready into Jimeng** with no further edits required.
 
 ### Step 4 — Iterate
 After the user picks a version, accept changes like:
@@ -435,6 +445,132 @@ After the user picks a version, accept changes like:
 - Swap style / palette / camera language
 - Add/remove dialogue or SFX lines
 - Re-segment or change duration
+
+## Generate via Runware (one-shot pipeline)
+
+For users who want to skip the Jimeng UI entirely and just get an MP4 back, use the bundled script:
+
+```bash
+# Quick test: text-to-video, 480p / 5s / fast model (~$0.30)
+python bin/runware_generate.py "your prompt here" --model fast --resolution 480p --aspect 16:9 --duration 5
+
+# Production: 720p / 10s / full quality (~$1.60)
+python bin/runware_generate.py "your prompt here" --model full --resolution 720p --aspect 16:9 --duration 10
+
+# Image-to-video (animate a still)
+python bin/runware_generate.py "subject comes alive, gentle push-in" --frame-first ./hero.jpg --duration 8
+
+# First + last frame
+python bin/runware_generate.py "transition smoothly" --frame-first ./start.jpg --frame-last ./end.jpg --duration 8
+
+# Reference-image-guided (up to 9 refs)
+python bin/runware_generate.py "blend these in a city street" --ref-image a.jpg --ref-image b.jpg
+
+# Video-to-video with reference audio
+python bin/runware_generate.py "harbor pursuit at night" --ref-video clip.mp4 --ref-audio rain.mp3 --duration 5
+
+# Dry-run (print request body, don't submit)
+python bin/runware_generate.py "test" --dry-run
+```
+
+**Script behavior:**
+- Reads `RUNWARE_API_KEY` from env
+- Submits async task, polls every 4s (up to 15 min)
+- Downloads MP4 to `D:/Seedance Outputs/` (override with `--output-dir`)
+- Writes a `.mp4.json` sidecar with prompt, seed, cost, URLs
+- Supports models: `--model fast` (default) and `--model full`
+- Duration must be an integer 4–15 seconds (the API rejects floats and out-of-range)
+- Local image/video/audio files are auto-encoded as data URIs
+
+**Pricing (per second, audio included):**
+
+| Model | 480p | 720p | 1080p |
+|-------|------|------|-------|
+| `seedance@2.0` (`--model full`) | $0.07 | $0.16 | $0.40 |
+| `seedance@2.0-fast` (`--model fast`) | $0.06 | $0.13 | — |
+
+**Constraints to enforce in the prompt before calling:**
+- Either `--frame-first` (with optional `--frame-last`), OR `--ref-image/--ref-video/--ref-audio`, NOT both
+- Aspect ratios per resolution: 16:9 / 4:3 / 1:1 / 3:4 / 9:16 / 21:9 (all resolutions); 1080p adds nothing extra
+- `--no-audio` disables synchronized audio (audio is on by default)
+
+**Always show the user the cost estimate before launching a generation.** Example: *"This is 720p / 10s / fast model = ~$1.30. Run?"*
+
+## Storyboard-sheet workflow (advanced)
+
+A powerful trend: **generate a multi-panel storyboard image first, then feed it to Seedance 2.0 as a reference image with a near-identical prompt.** Seedance treats each panel as a shot reference and weaves them into a coherent multi-shot video.
+
+**Why it works:** Seedance 2.0's "physics-aware motion" + multi-image reference handling lets it interpret a grid of stills as a shot list. You get more cinematic control than text-only generation, with character/style consistency baked in.
+
+### Pipeline
+
+1. **Write a detailed cinematic prompt** describing 8–15 numbered panels, with shot type, character, action, lighting, and mood per panel. Include a unified `VISUAL STYLE` block at the top and a `COLOR GRADING` block at the bottom.
+2. **Generate the storyboard image** as a single tall/wide collage using `nano-banano-pro` or `gpt-image-2`. Specify the grid layout (e.g. *"15-panel grid, 3 cols x 5 rows, black dividers, white typography labels"*).
+3. **Animate it with Seedance** — pass the storyboard image as `--ref-image` (NOT `--frame-first`) along with the SAME prompt (or a slightly trimmed version that emphasizes motion verbs).
+
+### Canonical example — Porsche motorsport day-in-the-life
+
+The user's reference prompt (saved as `examples/porsche_storyboard_prompt.md`) creates a 15-panel cinematic storyboard with morning routine → racing → evening wind-down. Same prompt, two stages:
+
+**Stage 1 — Storyboard image (nano-banano-pro / gpt-image-2):**
+```
+"Ultra-detailed cinematic storyboard collage showing a hyper-realistic motorsport lifestyle short film,
+arranged in a clean 15-panel grid layout..."
+(full prompt in examples/porsche_storyboard_prompt.md)
+```
+
+**Stage 2 — Seedance animation (Runware):**
+```bash
+python bin/runware_generate.py "$(cat examples/porsche_storyboard_prompt.md)" \
+  --model full --resolution 720p --aspect 16:9 --duration 15 \
+  --ref-image ./porsche_storyboard.png \
+  --name porsche_motorsport_lifestyle
+```
+
+### Prompt template for storyboard sheets
+
+```
+[STYLE BLOCK]
+Ultra-detailed cinematic storyboard collage showing [genre/topic], arranged in a clean [N]-panel grid
+layout with black dividers and white typography labels for each shot, inspired by [reference style,
+e.g. luxury commercial / Netflix cinematic shot lists / motion picture storyboards].
+
+[CHARACTER BLOCK]
+The main character is [physical description, age, ethnicity, style], based on [aesthetic reference].
+
+VISUAL STYLE:
+[8-12 style adjectives — e.g. cinematic realism, hyper-detailed textures, dramatic lighting,
+shallow depth of field, anamorphic lens flare, Kodak Vision3 35mm film look, moody shadows,
+documentary realism]
+
+STORYBOARD PANELS:
+1. [Shot type] of [subject] [action], [lighting], [mood].
+2. ...
+...
+N. ...
+
+LAYOUT:
+[N] storyboard panels in a professional film production layout, each panel numbered with clean
+white text labels and shot descriptions, black background borders, cinematic production board
+aesthetic, realistic movie previsualization style.
+
+COLOR GRADING:
+[Tonal direction — e.g. warm cinematic highlights mixed with cool shadows, teal-orange contrast,
+luxury commercial tones, realistic skin color, soft bloom highlights, subtle film grain]
+
+KEYWORDS:
+[8-12 keywords for searchability and style anchoring]
+```
+
+### When to use storyboard mode vs. timestamped storyboard
+
+| Use case | Pick |
+|----------|------|
+| You need precise per-second control (5s shot, 4s shot, 3s shot beats) | Timestamped storyboard (text-only) |
+| You need character / setting / aesthetic consistency across shots | Storyboard-sheet workflow |
+| You're producing a polished cinematic 10–15s ad or trailer | Storyboard-sheet workflow |
+| You're iterating quickly on a single shot | Plain text-to-video, `--model fast` |
+| You want one-take continuous camera, no cuts | One-take long shot (capability #8), text-only |
 
 ## Operating rules
 
