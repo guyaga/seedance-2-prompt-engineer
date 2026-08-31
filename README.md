@@ -1,7 +1,18 @@
-# Seedance 2 Prompt Engineer
+# Seedance Prompt Engineer (2.5-first)
 
-> Cinema-grade prompt engineering for ByteDance's **Jimeng (即梦) Seedance 2.0** video model.
-> English process · bilingual output (EN explanation + ZH paste-ready prompt).
+> Cinema-grade prompt engineering for ByteDance **Seedance — 2.5-first** (30s generations via kie.ai / Magnific / Higgsfield), with the full legacy **Seedance 2.0 Jimeng (即梦) / Runware** playbook included.
+
+## What's new in v4.0.0
+
+**Part I — Seedance 2.5 (the new default):** field-tested on three delivered AI films.
+
+- **Six format modes:** the 15-section Director Schema (timestamped cinematic segments) · staged-Chinese 阶段 one-take scaffold · bracketed cut-blocks for action (with budgeted singular events) · identity-lock realism vlogs (the anti-glamour negative stack, spoken lines with lipsync) · video extension with first-frame seam-pinning (works on real footage) · RAW phone / live-news fake-found-footage.
+- **The Lock Library:** identity locks, count locks, stillness locks, action-grammar locks ("she only cuts, she never stabs"), event budgets, state monotonicity, direction-of-travel invariants, scale-anchor references, never-static idle motion, negative-attractor stacks.
+- **Long-form doctrine:** last-seconds tail chaining, bridging clips, extension, stills-first multi-clip assembly cut to audio.
+- **kie.ai contract gotchas** documented: adaptive aspect for first-frame tasks, refs-vs-frames mutual exclusivity, plate-as-lead-reference.
+- **Verification doctrine:** machine-gate references and takes against named constraints; audit the assembled film against its invariants.
+
+**Part II** keeps the complete 2.0 playbook below, unchanged.
 
 ![Seedance 2 Prompt Engineer — hero](assets/hero.png)
 

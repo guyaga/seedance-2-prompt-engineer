@@ -1,8 +1,150 @@
 ---
 name: seedance-2-prompt-engineer
-description: Professional prompt engineer for ByteDance Seedance 2.0 video model. Produces cinematic prompts using timestamped storyboards, multimodal references, and segmented extension for long-form. Two delivery modes — (1) bilingual EN+ZH prompts to paste into the Jimeng (即梦) UI, or (2) actually generate the video via Runware API (`bin/runware_generate.py`, models `bytedance:seedance@2.0` and `bytedance:seedance@2.0-fast`). Also supports the storyboard-sheet workflow (generate a multi-panel storyboard image, then animate it with Seedance). Use when the user asks to "generate video prompts", "create Seedance prompts", "make a Seedance video", "Runware Seedance", mentions "Seedance", "即梦", "Jimeng", "video prompt", "AI video", "short drama", "ad video", "video extension", "storyboard sheet", or discusses Seedance 2.0 workflows.
-version: 3.1.0
+description: Professional prompt engineer for ByteDance Seedance video models - 2.5-FIRST (30s generations, kie.ai API / Magnific / Higgsfield) with the legacy 2.0 Jimeng/Runware playbook included. Produces cinematic prompts via six field-tested format modes (director schema, staged-Chinese one-take, bracketed cut-blocks, identity-lock realism vlogs, extension/real-footage, RAW phone/news), a lock library (identity, event budgets, state monotonicity, scale anchors), long-form chaining and verification doctrine. Use when the user asks to "generate video prompts", "create Seedance prompts", "make a Seedance video", mentions "Seedance", "Seedance 2.5", "kie video", "即梦", "Jimeng", "video prompt", "AI video", "ad video", "video extension", or discusses Seedance workflows.
+version: 4.0.0
 ---
+
+# Seedance Prompt Engineer (2.5-first)
+
+*Cinema-grade prompt engineering for ByteDance Seedance. Part I = Seedance 2.5, the default. Part II = the legacy 2.0 Jimeng/Runware playbook.*
+
+# PART I — SEEDANCE 2.5 (THE DEFAULT)
+
+*Everything in this part is field-tested: three delivered films (GROUNDED, THE LIFT, MATKOT), the TechHalla workflow vault, and Higgsfield's official 2.5 guide all feed it. When the user says "Seedance" with no version, this part applies.*
+
+## 2.5 vs 2.0 — what actually changed
+
+| Dimension | Seedance 2.5 |
+|---|---|
+| Duration | **4–30s** per generation (double the canvas — "the timeline takes up double", so detail every beat) |
+| Resolution | up to 1080p native; strategy: generate 720p, upscale to 2K/60fps after (Magnific Precision or equivalent) |
+| References | images + videos + audio; platform caps vary (kie ≈ a dozen; Higgsfield claims up to 50) — each ref needs a SCOPE SENTENCE |
+| Audio | native SFX/ambience/music in the same pass — and **spoken dialogue works**: one quoted line per scene in vlog-style prompts |
+| Dialogue | quoted lines render with lipsync in realism modes; for cinematic films prefer silent-shoot + VO in post |
+| Region editing | spot-fix a region without a full re-render (platform-dependent; Higgsfield exposes it) — try before a retake |
+| Text | still unreliable — keep the no-readable-text rule; crisp text belongs to post or to H3 |
+
+## Access routes
+
+1. **kie.ai API — primary** (`bytedance/seedance-2-5`, model list price: 480p $0.14/s · 720p $0.315/s · 1080p $0.57/s; WITH video refs a cheaper rate × (input+output) seconds). Contract gotchas learned the hard way:
+   - First-frame tasks require `aspect_ratio: "adaptive"` (422 otherwise).
+   - Reference images and first/last frames are **mutually exclusive** (422) → put the opening plate as `image_refs[0]` instead ("plate-as-lead-reference").
+   - The pack's `video-shoot/bin/shoot.py` implements all of this, plus last-4s continuity chaining and `--resume`.
+2. **Magnific Spaces** — node canvas, Seedream 5 Pro + Seedance 2.5 together, video-upscaler node.
+3. **Higgsfield / fal / Runware** — alternates; Higgsfield adds region editing and the 50-ref claim.
+
+## The Iron Rules (apply to every format mode)
+
+1. **One continuous labeled block.** Never a loose paragraph. "Skip a section and the output fails in a specific, predictable way."
+2. **30 seconds is a canvas you must fill deliberately** — lock every detail; the less room the model has to invent, the better the result.
+3. **Beats of 1.5–3s**, alternating subject scale (face → hands → feet → wide). Trailer density ≈ 12–18 beats per 30s.
+4. **Energy comes from subject speed + hard cuts, not camera whips.** The model renders push-ins, macros, and static frames with explosive subjects far better than whip-pans. Add whips in post.
+5. **Sacred-object ledger.** If an object carries the story (a ball that must never fall, a bag that stays closed), write its position into EVERY beat and re-audit all beats + reference stills whenever a story rule changes.
+6. **Generated output is coverage, not sequence.** Even the masters re-cut their one-takes ("I edited the clip, moving parts from the end to the start"). Plan for the edit to own order.
+7. **Machine-verify before human review**: every reference image through a named-constraint gate; every take through QC against its beat list; the assembled film against its INVARIANTS (object ledger, shot order, identity sides) — not just vibes.
+
+## Format modes — choose by job
+
+### MODE A · Director Schema (cinematic film segments — the default for story work)
+The 15-section labeled block. Skeleton:
+
+```
+SCENE CONTEXT        — logline + segment N of M + "zero dialogue, real-world sound only" (if silent-shoot)
+ACTIVE REFERENCES    — one scope sentence per ref: what it CONTROLS and what to IGNORE
+                       ("matches his reference images 100% ... Grey studio backdrop NOT inherited";
+                        "environment and light only"; scale refs: "the ball is SMALL - a quarter of the paddle face")
+LOCATION MAP         — screen-left/right geography; where the sun is; where the action plays
+FIRST FRAME          — the exact opening frame (= the attached plate, or the chained final frame)
+FORMAT MODE          — "Timestamped beats. HARD CUTS exactly at the specified timecodes and nowhere else."
+0.0-2.5s ... beats   — camera + action fused per beat; freezes and speed-ramps called explicitly
+OPTICS               — glass, focal range, flares, DOF; FOV° per segment prevents drift
+CAMERA               — movement grammar + what is FORBIDDEN (e.g. "NO whip-pans")
+ACTION / PERFORMANCE — each character's physical grammar ("minimal steps, maximal power")
+PHYSICS              — material truths + the containment rules for any VFX
+LIGHTING             — source, direction, consistency clause
+AUDIO                — diegetic inventory; "Absolutely no spoken words, no voice, no music" (post owns those)
+STYLE                — genre thesis + quality tail
+POSITIVE LOCKS       — counts, persistent states, event budgets, text ban, consistency clause
+```
+
+### MODE B · Staged-Chinese one-take (continuous single-shot arcs; found-footage epics)
+English style header (format + bans: "no cinematic grading, no slow motion, no film look"), then stage blocks in Chinese — the model reads the structure natively:
+
+```
+阶段一
+开始时：[start state]
+主要事件：[main event]
+结束时：[end state feeding the next stage]
+
+阶段二
+承接上一阶段：[same continuous shot, identities unchanged] ...
+
+保持一致：[the consistency lock: same person, same vehicle, zero cuts, no grade]
+Audio: [diegetic list]. No music. No subtitles. No voice-over.
+```
+
+### MODE C · Bracketed cut-blocks (action/fight sequences)
+Character locks up top ("Character lock A: ...", "Character lock B: ..."), then per block: `13-18s: [Handheld Close Combat Frenzy] ...` — the bracketed shot-type steers each cut. **Budget singular events**: "the only gunshot", "used only as a blunt bar after the first miss" — one-time events must be counted or the model loops them.
+
+### MODE D · Identity-lock realism (vlogs, UGC, "one photo of me" films)
+- Selective binding first: "Preserve the exact face, hairstyle, identity, skin tone, and body proportions from [ref_image] throughout. Ignore the outfit, pose, and background from [ref_image]."
+- **The realism stack** (this IS the look): "front-facing selfie mode, natural handheld movement, realistic autofocus hunting, slight exposure shifts, authentic smartphone stabilization, compression noise."
+- **Anti-glamour negative stack** — ban the model's clichés BY NAME: "no cinematic camera moves, no beauty filters, no luxury, no rooftop, no Miami, no NYC, no Vegas" + pin a mundane real location ("Columbus, Ohio... cheap well drinks, ordinary Ubers").
+- Supporting cast defined once and locked ("stays the same person in every scene"). One quoted spoken line per scene renders with lipsync. Ambience-only audio.
+
+### MODE E · Extension & real footage
+```
+[video_ref] is the original video to extend forward for Ns.
+First frame of the extension must perfectly match the final frame of [video_ref]:
+[itemize identity, clothing, pose, lighting, framing]. Camera stays completely locked...
+[timestamped new content]
+Keep exact continuity of ... from [video_ref].
+```
+Generation length = the NEW portion only. Works on real phone/security footage — the fixed framing is the realism engine.
+
+### MODE F · RAW phone / live-news (fake found footage)
+Open with the format declaration: "RAW HOME PHONE VIDEO." / "raw live TV news helicopter coverage". The camera is a CHARACTER with escalating behavior: "amateur handheld, clumsy pinch-zooms in and out... more shake as it gets worse." Plant a visible cause before any catastrophe (the cat crosses the railing BEFORE the balcony cracks).
+
+## The Lock Library (compose per prompt)
+
+- **Identity locks**: sunglasses/masks that never come off; "eyes never visible"; design characters FOR the model (mirrored lenses beat face drift).
+- **Count locks**: "EXACTLY TWO people exist in this segment - each appearing ONCE per frame, no duplicates, no bystanders."
+- **Stillness locks**: "Nobody stands, nobody hugs, nobody kisses."
+- **Action-grammar locks**: "She only cuts. She never stabs - the edge always goes first."
+- **Event budgets**: "the only gunshot"; "the chrome appears ONLY in the three scripted moments, on no one else."
+- **State monotonicity**: "gets dirtier and never gets clean again"; "the cookie only shrinks, never regrowing."
+- **Direction-of-travel**: "a single continuous forward trajectory - every cut preserves her progress."
+- **Scale anchors**: words lose to references — build scale INTO a ref image (ball ON the paddle) rather than adjectives.
+- **Never-static**: give every hold an idle-motion inventory ("hair sway, breathing, implant pulses... No freeze" ) — cures dead-air holds.
+- **Negative-attractor stacks**: name the model's cliché and ban it by name; if a ban keeps failing, REDESIGN the trigger concept away instead of re-forbidding (the watermelon rule).
+
+## Long-form (beyond 30s)
+
+1. **Tail chaining**: last ~4s of the approved take as video ref + "THIS SHOT CONTINUES EXACTLY FROM ITS FINAL FRAME"; extract the true final frame as the anchor ref. Chain at a MEANINGFUL frame (an ignition, a freeze), not wherever the take ends.
+2. **Bridging clips**: when two segments don't quite meet, generate a short third clip FROM the seam.
+3. **Extension** (Mode E) for continuing existing footage.
+4. **Multi-clip to audio**: stills-first (sheets → environment → placements), approve stills, then animate clips cut TO the track.
+5. **Agent-orchestrated**: script + character sheet in, gates on stills, chained 30s segments out — this pack's native pipeline (`video-storyboard` → `video-shoot` → `video-qc` → `video-cut`).
+
+## Audio doctrine
+
+- Cinematic films: **silent-shoot** — "Absolutely no spoken words, no voice, no music" in every prompt; VO, music, bass hits in post (transcription-gate generated music: models bake spoken words into stings).
+- Realism modes: native audio ON, diegetic inventory listed, one quoted line per scene max.
+- The audio section is load-bearing — an empty audio spec invites a random score.
+
+## Worked examples on disk
+
+- `D:\AI VIDEO AGENTS\projects\matkot\prompts\seg*.txt` — Mode A at trailer density, with VFX containment locks.
+- The Workflow Vault artifact — 10 verbatim field prompts across modes B/C/D/E/F with sample videos.
+- `research/techhalla/WORKFLOW_ANALYSIS.md` — chained-segments long-form + the 4-panel turnaround sheet prompt.
+- Higgsfield guide (higgsfield.ai/blog/seedance-2-5-prompting-guide) — independent confirmation of the schema + region editing.
+
+---
+
+# PART II — LEGACY: SEEDANCE 2.0 (Jimeng UI / Runware API)
+
+*The section below is the original 2.0 playbook — kept for Jimeng-UI users and Runware generation. 2.0-era limits apply inside it (15s cap, @imageN tokens, bilingual EN+ZH delivery). For anything 2.5, use Part I above.*
+
 
 # Seedance 2 Prompt Engineer
 
